@@ -1919,6 +1919,20 @@ def show_upstream_rev_vrev(apiurl: str, prj, pac, revision=None, expand=False, m
     return rev, vrev
 
 
+def show_upstream_srcmd5_vrev(apiurl: str, prj, pac, revision=None, expand=False):
+    """
+    Return srcmd5 and vrev of the given revision. Unlike numeric revisions,
+    the srcmd5 always refers to the same sources.
+    """
+    m = show_files_meta(apiurl, prj, pac, revision=revision, expand=expand)
+    et = xml_fromstring(m)
+    srcmd5 = et.get("srcmd5")
+    vrev = et.get("vrev") or None
+    if not srcmd5:
+        raise oscerr.APIError(f"Unable to get srcmd5 of package '{prj}/{pac}'")
+    return srcmd5, vrev
+
+
 def show_upstream_rev(
     apiurl: str, prj, pac, revision=None, expand=False, linkrev=None, meta=False, include_service_files=False
 ):
@@ -5411,12 +5425,7 @@ def _set_link_rev(
     elif md5 and (not revision or expand or not re.fullmatch(r"[0-9a-f]{32}", revision)):
         # numeric revisions are not stable, they can point to different sources
         # e.g. after the source package got deleted and re-created
-        m = show_files_meta(apiurl, src_project, src_package, revision=revision, expand=expand)
-        et = xml_fromstring(m)
-        revision = et.get("srcmd5")
-        vrev = et.get("vrev") or None
-        if not revision:
-            raise oscerr.APIError(f"Unable to get srcmd5 of package '{src_project}/{src_package}'")
+        revision, vrev = show_upstream_srcmd5_vrev(apiurl, src_project, src_package, revision=revision, expand=expand)
     elif not revision or expand:
         revision, vrev = show_upstream_rev_vrev(apiurl, src_project, src_package, revision=revision, expand=expand)
 

@@ -3768,6 +3768,8 @@ Please submit there instead, or use --nodevelproject to force direct submission.
                   help='link fixed against current revision.')
     @cmdln.option('-r', '--revision', metavar='rev',
                   help='link the specified revision.')
+    @cmdln.option('--md5', action='store_true',
+                  help='use an MD5-based revision (srcmd5) for --current or --revision, never a numeric one')
     @cmdln.option('-f', '--force', action='store_true',
                   help='overwrite an existing link file if it is there.')
     @cmdln.option('--disable-build', action='store_true',
@@ -3805,6 +3807,7 @@ Please submit there instead, or use --nodevelproject to force direct submission.
         from .core import link_pac
         from .core import parseRevisionOption
         from .core import show_upstream_rev_vrev
+        from .core import show_upstream_srcmd5_vrev
         from .store import git_is_unsupported
 
         if len(args) <= 2:
@@ -3831,12 +3834,20 @@ Please submit there instead, or use --nodevelproject to force direct submission.
         rev, dummy = parseRevisionOption(opts.revision)
         vrev = None
 
+        if opts.md5 and not (opts.current or rev):
+            self.argparse_error("The --md5 option requires --current or --revision")
+        if opts.md5 and opts.new_package:
+            self.argparse_error("The --md5 and --new-package options are mutually exclusive")
+
         if src_project == tgt_project and not opts.cicount:
             # in this case, the user usually wants to build different spec
             # files from the same source
             opts.cicount = "copy"
 
-        if opts.current and not opts.new_package:
+        if opts.md5:
+            # numeric revisions are not stable, they can point to different sources
+            rev, vrev = show_upstream_srcmd5_vrev(apiurl, src_project, src_package, revision=rev, expand=True)
+        elif opts.current and not opts.new_package:
             rev, vrev = show_upstream_rev_vrev(apiurl, src_project, src_package, expand=True)
             if rev is None or len(rev) < 32:
                 # vrev is only needed for srcmd5 and OBS instances < 2.1.17 do not support it
